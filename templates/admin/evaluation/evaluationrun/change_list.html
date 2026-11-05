@@ -1,0 +1,17 @@
+{% extends "admin/change_list.html" %}
+
+{% block object-tools-items %}
+  {% if can_run_evaluation %}
+    <li>
+      <form method="post" style="display:inline">
+        {% csrf_token %}
+        <label for="dataset-split">Conjunto:</label>
+        <select id="dataset-split" name="dataset_split">
+          {% for value, label in dataset_split_choices %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
+        </select>
+        <button type="submit" name="create_evaluation" value="1">Executar conjunto de referência</button>
+      </form>
+    </li>
+  {% endif %}
+  {{ block.super }}
+{% endblock %}

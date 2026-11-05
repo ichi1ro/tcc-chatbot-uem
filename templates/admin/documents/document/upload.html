@@ -1,0 +1,47 @@
+{% extends "admin/base_site.html" %}
+
+{% block content %}
+  <div id="content-main">
+    <p>Adicione um documento novo enviando o PDF oficial. Para substituir um conteúdo existente, use “Enviar nova versão” no cartão daquele documento.</p>
+    <form method="post" enctype="multipart/form-data" novalidate>
+      {% csrf_token %}
+      {{ form.non_field_errors }}
+      <fieldset class="module aligned">
+        <h2>Informações principais</h2>
+        {% for field in form %}
+          {% if field.name == 'title' or field.name == 'institutional_scope' or field.name == 'center' or field.name == 'program' or field.name == 'official_url' %}
+            <div class="form-row{% if field.errors %} errors{% endif %}">
+              {{ field.errors }}
+              <div>{{ field.label_tag }} {{ field }}{% if field.help_text %}<div class="help">{{ field.help_text }}</div>{% endif %}</div>
+            </div>
+          {% endif %}
+        {% endfor %}
+      </fieldset>
+      {% include "admin/documents/_source_selector.html" %}
+      <details class="module"{% if form.course.errors or form.publication_date.errors or form.effective_date.errors or form.effective_until.errors %} open{% endif %}>
+        <summary><strong>Dados avançados</strong></summary>
+        <div class="form-row">
+          <p class="help">Estes campos são opcionais para a operação normal.</p>
+          <p role="note">
+            <strong>Não confunda publicação com vigência:</strong>
+            a data de publicação registra quando o documento oficial foi divulgado. O início e o fim da vigência controlam quando o conteúdo pode aparecer nas respostas do bot.
+          </p>
+          <p class="help">
+            Se o início da vigência estiver no futuro, o documento poderá entrar no índice, mas ficará indisponível para as respostas até a data informada.
+          </p>
+        </div>
+        {% for field in form %}
+          {% if field.name == 'course' or field.name == 'publication_date' or field.name == 'effective_date' or field.name == 'effective_until' %}
+            <div class="form-row{% if field.errors %} errors{% endif %}">
+              {{ field.errors }}
+              <div>{{ field.label_tag }} {{ field }}{% if field.help_text %}<div class="help">{{ field.help_text }}</div>{% endif %}</div>
+            </div>
+          {% endif %}
+        {% endfor %}
+      </details>
+      <div class="submit-row">
+        <input type="submit" value="Salvar e processar" class="default">
+      </div>
+    </form>
+  </div>
+{% endblock %}

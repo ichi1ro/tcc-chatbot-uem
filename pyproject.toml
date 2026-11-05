@@ -1,0 +1,76 @@
+[build-system]
+requires = ["setuptools==83.0.0", "wheel==0.47.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "rag-tcc"
+version = "0.2.0"
+description = "Chatbot RAG institucional do CTC/UEM"
+readme = "README.md"
+requires-python = ">=3.12,<3.15"
+dependencies = [
+  "celery==5.6.3",
+  "Django==6.0.7",
+  "django-ninja==1.6.2",
+  "httpx==0.28.1",
+  "langchain-core==1.5.3",
+  "langchain-openai==1.4.1",
+  "langchain-text-splitters==1.1.2",
+  "pgvector==0.3.6",
+  "psycopg[binary,pool]==3.3.4",
+  "pydantic==2.13.4",
+  "PyMuPDF==1.28.0",
+  "redis==8.0.1",
+  "uvicorn==0.51.0",
+  "whitenoise==6.12.0",
+]
+
+[project.optional-dependencies]
+dev = [
+  "pytest==9.1.1",
+  "pytest-cov==7.1.0",
+  "pytest-django==4.12.0",
+  "ruff==0.16.0",
+]
+
+[project.scripts]
+rag-tcc-django = "rag_tcc_django.cli:run_server"
+rag-tcc-django-manage = "rag_tcc_django.cli:run_management"
+rag-tcc-django-worker = "rag_tcc_django.cli:run_worker"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+addopts = "-ra --strict-config --strict-markers"
+pythonpath = ["src", "."]
+testpaths = ["tests"]
+markers = [
+  "acceptance: cross-boundary acceptance criteria",
+  "integration: requires PostgreSQL, Redis or Docker",
+  "load: bounded deterministic concurrency and latency checks",
+  "contract: adapter contract tests",
+  "security: security regression tests",
+]
+DJANGO_SETTINGS_MODULE = "rag_tcc_django.test_settings"
+
+[tool.coverage.run]
+branch = true
+source = ["rag_tcc_django"]
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = true
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "ASYNC", "RUF"]
+ignore = ["B008"]
+
+[tool.ruff.lint.per-file-ignores]
+"src/rag_tcc_django/*/admin.py" = ["RUF012"]
+"src/rag_tcc_django/*/migrations/*.py" = ["E501", "I001", "RUF012"]
+"src/rag_tcc_django/*/models.py" = ["RUF012"]

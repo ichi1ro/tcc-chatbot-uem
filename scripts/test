@@ -1,0 +1,55 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+project_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+environment_file="${RAG_TCC_DJANGO_ENV_FILE:-${project_root}/.env.django}"
+
+if [[ ! -f "${environment_file}" ]]; then
+  printf 'arquivo de ambiente da aplicação ausente: %s\n' "${environment_file}" >&2
+  exit 1
+fi
+if [[ ! -x "${project_root}/.venv/bin/pytest" ]]; then
+  printf 'pytest ausente; instale o projeto com .venv/bin/pip install -e '\''.[dev]'\''\n' >&2
+  exit 1
+fi
+
+read_env_value() {
+  local key="$1"
+  awk -F= -v key="${key}" '
+    $1 == key {
+      value = substr($0, index($0, "=") + 1)
+    }
+    END { print value }
+  ' "${environment_file}"
+}
+
+postgres_password_source="$(read_env_value DJANGO_POSTGRES_PASSWORD_SOURCE)"
+if [[ -z "${postgres_password_source}" ]]; then
+  printf 'DJANGO_POSTGRES_PASSWORD_SOURCE não foi definido em %s\n' \
+    "${environment_file}" >&2
+  exit 1
+fi
+if [[ "${postgres_password_source}" != /* ]]; then
+  postgres_password_source="${project_root}/${postgres_password_source#./}"
+fi
+if [[ ! -f "${postgres_password_source}" ]]; then
+  printf 'arquivo da senha PostgreSQL ausente: %s\n' \
+    "${postgres_password_source}" >&2
+  exit 1
+fi
+
+test_postgres_port="${TEST_POSTGRES_PORT:-55432}"
+export TEST_DJANGO_DATABASE_URL="${TEST_DJANGO_DATABASE_URL:-postgresql://rag_tcc_django@127.0.0.1:${test_postgres_port}/rag_tcc_django}"
+export TEST_DJANGO_DATABASE_PASSWORD_FILE="${postgres_password_source}"
+
+cd "${project_root}"
+TEST_POSTGRES_PORT="${test_postgres_port}" docker compose \
+  --env-file "${environment_file}" \
+  --file compose.yaml \
+  --file compose.test.yaml \
+  up --detach --wait django-test-postgres
+
+if (($# == 0)); then
+  set -- -q
+fi
+exec "${project_root}/.venv/bin/pytest" "$@"

@@ -1,0 +1,30 @@
+{% extends "admin/base_site.html" %}
+
+{% block content %}
+  <div id="content-main">
+    <p>O PDF informado será registrado como uma nova versão de <strong>{{ document.title }}</strong>. A versão atualmente publicada continuará em uso até você revisar e publicar esta nova versão.</p>
+    <ul class="messagelist">
+      <li class="warning" role="note">
+        <strong>A vigência controla as respostas do bot.</strong>
+        Uma data inicial futura permite publicar esta versão no índice, mas o bot só poderá usá-la a partir do dia informado.
+      </li>
+    </ul>
+    <form method="post" enctype="multipart/form-data" novalidate>
+      {% csrf_token %}
+      {{ form.non_field_errors }}
+      {% include "admin/documents/_source_selector.html" %}
+      <fieldset class="module aligned">
+        <h2>Vigência da nova versão</h2>
+        {% for field in form %}
+          {% if field.name == 'effective_date' or field.name == 'effective_until' %}
+          <div class="form-row{% if field.errors %} errors{% endif %}">
+            {{ field.errors }}
+            <div>{{ field.label_tag }} {{ field }}{% if field.help_text %}<div class="help">{{ field.help_text }}</div>{% endif %}</div>
+          </div>
+          {% endif %}
+        {% endfor %}
+      </fieldset>
+      <div class="submit-row"><input type="submit" value="Enviar nova versão" class="default"></div>
+    </form>
+  </div>
+{% endblock %}

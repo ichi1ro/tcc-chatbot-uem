@@ -1,0 +1,47 @@
+{
+	admin off
+	auto_https off
+}
+
+:{$GATEWAY_HTTP_PORT:8080} {
+	log {
+		output stdout
+		format filter {
+			request>headers delete
+			request>uri regexp \?.* ""
+			resp_headers delete
+			wrap json
+		}
+	}
+
+	@gateway_health {
+		host gateway.test
+		path /health/live
+	}
+	handle @gateway_health {
+		respond "ok" 200
+	}
+
+	@agent_bot_noop {
+		host rag.test
+		method POST
+		path /webhooks/chatwoot/agent-bot-noop
+	}
+	handle @agent_bot_noop {
+		respond 204
+	}
+
+	@rag host rag.test
+	handle @rag {
+		reverse_proxy django-api:8001
+	}
+
+	@chatwoot host chatwoot.test
+	handle @chatwoot {
+		reverse_proxy chatwoot-rails:3000
+	}
+
+	handle {
+		respond "gateway route not found" 404
+	}
+}

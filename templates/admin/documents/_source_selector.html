@@ -1,0 +1,12 @@
+<fieldset class="module aligned">
+  <h2>Conteúdo do documento</h2>
+  <p class="help">Envie o PDF oficial com camada de texto. Páginas digitalizadas sem texto não são indexadas.</p>
+
+  <div class="form-row{% if form.pdf.errors %} errors{% endif %}">
+    {{ form.pdf.errors }}
+    <div>
+      {{ form.pdf.label_tag }} {{ form.pdf }}
+      {% if form.pdf.help_text %}<div class="help">{{ form.pdf.help_text }}</div>{% endif %}
+    </div>
+  </div>
+</fieldset>

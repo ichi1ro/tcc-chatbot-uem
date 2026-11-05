@@ -1,0 +1,67 @@
+{% extends "admin/base_site.html" %}
+
+{% block content %}
+  <div id="content-main">
+    <p>Confira o instantâneo do corpus antes de publicar <strong>{{ version.document.title }} — v{{ version.version_number }}</strong>. A versão e o índice atuais só serão trocados depois que os novos vetores semânticos forem validados.</p>
+
+    {% if version.starts_in_future %}
+      <ul class="messagelist">
+        <li class="warning" role="alert">
+          <strong>Atenção:</strong> publicar no índice não antecipa a vigência. O bot só poderá usar esta versão nas respostas a partir de <strong>{{ version.effective_date|date:"d/m/Y" }}</strong>.
+        </li>
+      </ul>
+    {% elif version.is_past_effective_period %}
+      <ul class="messagelist">
+        <li class="warning" role="alert">
+          <strong>Atenção:</strong> esta versão já está fora da vigência e não será recuperada pelo bot, mesmo que seja publicada no índice.
+        </li>
+      </ul>
+    {% endif %}
+
+    <section class="module">
+      <h2>Entrará no assistente</h2>
+      <table>
+        <thead><tr><th>Documento</th><th>Versão</th><th>Alteração</th><th>Uso nas respostas</th></tr></thead>
+        <tbody>
+          {% for item in preview.included %}
+            <tr>
+              <td>{{ item.document.title }}</td>
+              <td>v{{ item.version.version_number }}</td>
+              <td>{% if item.replaces %}Substitui v{{ item.replaces.version_number }}{% else %}Mantido/adicionado{% endif %}</td>
+              <td>
+                {% if item.version.starts_in_future %}
+                  A partir de {{ item.version.effective_date|date:"d/m/Y" }}
+                {% elif item.version.is_past_effective_period %}
+                  Fora da vigência
+                {% else %}
+                  Disponível após a ativação
+                {% endif %}
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </section>
+
+    <section class="module">
+      <h2>Ficará de fora desta publicação</h2>
+      {% if preview.excluded %}
+        <table>
+          <thead><tr><th>Documento</th><th>Versão</th><th>Motivo</th></tr></thead>
+          <tbody>
+            {% for item in preview.excluded %}<tr><td>{{ item.document.title }}</td><td>{% if item.version %}v{{ item.version.version_number }}{% else %}—{% endif %}</td><td>{{ item.reason }}</td></tr>{% endfor %}
+          </tbody>
+        </table>
+      {% else %}<p>Nenhuma pendência conhecida.</p>{% endif %}
+    </section>
+
+    <form method="post">
+      {% csrf_token %}
+      <input type="hidden" name="fingerprint" value="{{ preview.fingerprint }}">
+      <div class="submit-row">
+        <a href="{% url 'admin:documents_documentversion_review' version.pk %}" class="button cancel-link">Voltar à revisão</a>
+        <input type="submit" value="Confirmar e publicar" class="default">
+      </div>
+    </form>
+  </div>
+{% endblock %}

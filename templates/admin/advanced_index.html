@@ -1,0 +1,24 @@
+{% extends "admin/index.html" %}
+
+{% block coltype %}colM{% endblock %}
+{% block content %}
+  <main id="content-main" class="advanced-home">
+    <div class="advanced-areas">
+      {% for area in advanced_areas %}
+        <section class="module advanced-area" aria-labelledby="area-{{ area.app_label }}">
+          <h2 id="area-{{ area.app_label }}">{{ area.name }}</h2>
+          {% include "admin/area_models.html" with models=area.primary_models show_add=True %}
+          {% if area.additional_models %}
+            <details class="advanced-additional">
+              <summary>Outras opções</summary>
+              {% include "admin/area_models.html" with models=area.additional_models show_add=True %}
+            </details>
+          {% endif %}
+        </section>
+      {% empty %}
+        <p>Você não tem permissão para acessar as áreas do painel.</p>
+      {% endfor %}
+    </div>
+  </main>
+{% endblock %}
+{% block sidebar %}{% endblock %}

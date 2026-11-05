@@ -1,0 +1,97 @@
+{% extends "admin/base_site.html" %}
+
+{% block extrahead %}
+  {{ block.super }}
+  {% if version.status == 'pending' or version.status == 'extracting' or publication.status == 'queued' or publication.status == 'building' %}<meta http-equiv="refresh" content="5">{% endif %}
+{% endblock %}
+
+{% block extrastyle %}
+  {{ block.super }}
+  <style>
+    .review-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 1rem; margin: 1rem 0; }
+    .review-summary > div, .page-preview, .review-notice { border: 1px solid var(--border-color); border-radius: 7px; padding: 1rem; background: var(--darkened-bg); }
+    .review-summary strong { display: block; font-size: 1.2rem; }
+    .review-actions { display: flex; flex-wrap: wrap; gap: .7rem; margin: 1rem 0; align-items: center; }
+    .review-actions form { margin: 0; }
+    .page-preview { margin: 1rem 0; white-space: pre-wrap; }
+    .page-preview h3 { margin-top: 0; }
+    .pagination { display: flex; gap: 1rem; align-items: center; margin: 1rem 0; }
+    .review-warning { border-left: 4px solid #f59e0b; }
+  </style>
+{% endblock %}
+
+{% block content %}
+  <div id="content-main">
+    {% if corpus_state %}
+      <div class="review-notice" aria-live="polite">
+        <strong>{{ corpus_state.label }}</strong>
+        <p>{{ corpus_state.detail }}</p>
+      </div>
+    {% endif %}
+
+    <div class="review-summary">
+      <div><span>Documento</span><strong>{{ version.document.title }}</strong></div>
+      <div><span>Versão</span><strong>v{{ version.version_number }}</strong></div>
+      <div><span>Páginas</span><strong>{{ version.page_count }}</strong></div>
+      <div><span>Páginas úteis</span><strong>{{ version.useful_page_count }}</strong></div>
+      <div><span>Processamento</span><strong>{{ version.get_status_display }}</strong></div>
+      <div><span>Programa</span><strong>{{ version.document.get_program_display|default:"Todos" }}</strong></div>
+      <div><span>Curso</span><strong>{{ version.document.get_course_display|default:"Mestrado e doutorado" }}</strong></div>
+      <div><span>Publicação oficial (informativa)</span><strong>{{ version.document.publication_date|date:"d/m/Y"|default:"—" }}</strong></div>
+      <div><span>Vigência nas respostas do bot</span><strong>{{ version.effective_date|date:"d/m/Y"|default:"sem início" }} a {{ version.effective_until|date:"d/m/Y"|default:"sem fim" }}</strong></div>
+    </div>
+
+    {% if version.starts_in_future %}
+      <div class="review-notice review-warning" role="alert">
+        <strong>Ainda não disponível para respostas</strong>
+        <p>Mesmo depois de publicada no índice, esta versão só poderá ser usada pelo bot a partir de <strong>{{ version.effective_date|date:"d/m/Y" }}</strong>.</p>
+      </div>
+    {% elif version.is_past_effective_period %}
+      <div class="review-notice review-warning" role="alert">
+        <strong>Fora da vigência</strong>
+        <p>Esta versão deixou de ser usada pelo bot após <strong>{{ version.effective_until|date:"d/m/Y" }}</strong>.</p>
+      </div>
+    {% else %}
+      <div class="review-notice" role="note">
+        <strong>Disponível pela vigência</strong>
+        <p>A data de publicação oficial é apenas informativa. Depois de entrar no índice ativo, esta versão pode ser usada nas respostas enquanto estiver dentro do período de vigência.</p>
+      </div>
+    {% endif %}
+
+    {% if version.extraction_error %}<p class="errornote">O processamento falhou ({{ version.extraction_error }}). O conteúdo original foi preservado.</p>{% endif %}
+    {% if publication and publication.status == 'failed' %}<p class="errornote">A publicação {{ publication.pk }} falhou. O índice anterior continua ativo.</p>{% endif %}
+
+    <div class="review-actions">
+      <a class="button" href="{% url 'admin:documents_documentversion_download' version.pk %}">Baixar PDF original</a>
+      {% if can_change_effective_period %}<a class="button" href="{% url 'admin:documents_documentversion_effective_period' version.pk %}">Alterar vigência</a>{% endif %}
+      {% if can_publish %}<a class="button" href="{% url 'admin:documents_documentversion_publish' version.pk %}">Aprovar e publicar</a>{% endif %}
+      {% if can_retry_extraction %}
+        <form method="post" action="{% url 'admin:documents_documentversion_retry_extraction' version.pk %}">{% csrf_token %}<button class="button" type="submit">Tentar extração novamente</button></form>
+      {% endif %}
+      {% if can_retry_publication %}
+        <form method="post" action="{% url 'admin:documents_documentversion_retry_publication' version.pk %}">{% csrf_token %}<button class="button" type="submit">Tentar publicação novamente</button></form>
+      {% endif %}
+      {% if can_use_advanced_admin %}<a href="{% url 'admin:documents_documentversion_change' version.pk %}">Abrir detalhes técnicos</a>{% endif %}
+    </div>
+
+    {% if version.status == 'pending' or version.status == 'extracting' %}<p role="status">Processamento em andamento. Esta página será atualizada automaticamente.</p>{% endif %}
+
+    <h2>Prévia do conteúdo processado</h2>
+    {% for page in pages %}
+      <article class="page-preview">
+        <h3>Página {{ page.page_number }} {% if page.useful %}· conteúdo útil{% else %}· não será indexado{% endif %}</h3>
+        <p><small>Diagnóstico: {{ page.get_diagnostic_display }} · {{ page.word_count }} palavras</small></p>
+        <div>{{ page.text|default:"Nenhum conteúdo processado nesta parte." }}</div>
+      </article>
+    {% empty %}
+      <p>A prévia estará disponível depois da extração.</p>
+    {% endfor %}
+    {% if pages.paginator.num_pages > 1 %}
+      <nav class="pagination" aria-label="Páginas da prévia">
+        {% if pages.has_previous %}<a href="?page={{ pages.previous_page_number }}">Anterior</a>{% endif %}
+        <span>Página {{ pages.number }} de {{ pages.paginator.num_pages }}</span>
+        {% if pages.has_next %}<a href="?page={{ pages.next_page_number }}">Próxima</a>{% endif %}
+      </nav>
+    {% endif %}
+  </div>
+{% endblock %}

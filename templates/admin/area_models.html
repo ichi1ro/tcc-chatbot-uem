@@ -1,0 +1,14 @@
+{% if models %}
+<table>
+  <tbody>
+    {% for model in models %}
+      <tr{% if model.current %} class="current-model"{% endif %}>
+        <th scope="row">
+          {% if model.admin_url %}<a href="{{ model.admin_url }}"{% if model.current %} aria-current="page"{% endif %}>{{ model.name }}</a>{% else %}{{ model.name }}{% endif %}
+        </th>
+        {% if show_add and model.add_url %}<td><a class="addlink" href="{{ model.add_url }}">Adicionar</a></td>{% endif %}
+      </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endif %}

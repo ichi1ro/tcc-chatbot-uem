@@ -1,0 +1,18 @@
+{% extends "admin/base_site.html" %}
+
+{% block content %}
+  <div id="content-main">
+    <p>Operação avançada: será criado um instantâneo imutável somente das versões documentais ativas. Ele ficará pronto para ativação manual.</p>
+    <h2>Versões incluídas</h2>
+    <ul>{% for item in preview.included %}<li>{{ item.document.title }} — v{{ item.version.version_number }}</li>{% empty %}<li>Nenhuma versão ativa.</li>{% endfor %}</ul>
+    {% if preview.excluded %}
+      <h2>Versões e documentos excluídos</h2>
+      <ul>{% for item in preview.excluded %}<li><strong>{{ item.document.title }}</strong>{% if item.version %} — v{{ item.version.version_number }}{% endif %}: {{ item.reason }}</li>{% endfor %}</ul>
+    {% endif %}
+    <form method="post">
+      {% csrf_token %}
+      <input type="hidden" name="fingerprint" value="{{ preview.fingerprint }}">
+      <div class="submit-row"><input type="submit" value="Colocar construção na fila" class="default"></div>
+    </form>
+  </div>
+{% endblock %}

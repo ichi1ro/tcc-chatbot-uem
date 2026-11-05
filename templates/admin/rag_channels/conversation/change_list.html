@@ -1,0 +1,8 @@
+{% extends "admin/change_list.html" %}
+
+{% block object-tools-items %}
+  {% if perms.rag_channels.manage_handoff %}
+    <li><a href="{% url 'admin:rag_channels_conversation_sync_chatwoot' %}">Sincronizar com o Chatwoot</a></li>
+  {% endif %}
+  {{ block.super }}
+{% endblock %}

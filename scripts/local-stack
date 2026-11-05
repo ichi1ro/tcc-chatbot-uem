@@ -1,0 +1,373 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+wait_timeout="${LOCAL_STACK_WAIT_TIMEOUT_SECONDS:-300}"
+app_env="${RAG_TCC_DJANGO_ENV_FILE:-${root}/.env.django}"
+app_api_service="django-api"
+app_worker_service="django-worker"
+app_migrate_service="django-migrate"
+
+chatwoot_env="${CHATWOOT_ENV_FILE:-${root}/.env.chatwoot}"
+gateway_env="${GATEWAY_ENV_FILE:-${root}/.env.gateway}"
+if [[ ! -f "${gateway_env}" ]]; then
+  gateway_env="${root}/.env.gateway.example"
+fi
+
+read_env_value() {
+  local file="$1"
+  local key="$2"
+  awk -F= -v key="${key}" '
+    $1 == key {
+      value = substr($0, index($0, "=") + 1)
+    }
+    END { print value }
+  ' "${file}"
+}
+
+read_boolean_env() {
+  local file="$1"
+  local key="$2"
+  local default_value="$3"
+  local value
+  value="$(read_env_value "${file}" "${key}")"
+  value="${value:-${default_value}}"
+  case "${value,,}" in
+    true | false)
+      printf '%s\n' "${value,,}"
+      ;;
+    *)
+      printf '%s precisa ser true ou false; encontrado %s\n' \
+        "${key}" \
+        "${value}" >&2
+      return 1
+      ;;
+  esac
+}
+
+gateway_network="${GATEWAY_NETWORK_NAME:-$(read_env_value "${gateway_env}" GATEWAY_NETWORK_NAME)}"
+gateway_network="${gateway_network:-rag-tcc-gateway}"
+
+cd "${root}"
+
+app_compose() {
+  GATEWAY_NETWORK_NAME="${gateway_network}" \
+    RAG_TCC_DJANGO_ENV_FILE="${app_env}" \
+    docker compose \
+      --env-file "${app_env}" \
+      --file compose.yaml \
+      --file compose.gateway.django.yaml \
+      "$@"
+}
+
+chatwoot_compose() {
+  GATEWAY_NETWORK_NAME="${gateway_network}" \
+    CHATWOOT_ENV_FILE="${chatwoot_env}" \
+    docker compose \
+      --env-file "${chatwoot_env}" \
+      --file compose.chatwoot.yaml \
+      --file compose.gateway.chatwoot.yaml \
+      "$@"
+}
+
+gateway_compose() {
+  GATEWAY_NETWORK_NAME="${gateway_network}" \
+    docker compose \
+    --env-file "${gateway_env}" \
+    --file compose.gateway.yaml \
+    "$@"
+}
+
+require_runtime_files() {
+  if [[ ! -f "${app_env}" ]]; then
+    printf 'arquivo de ambiente da aplicação ausente: %s\n' "${app_env}" >&2
+    return 1
+  fi
+  if [[ ! -f "${chatwoot_env}" ]]; then
+    printf 'arquivo de ambiente do Chatwoot ausente: %s\n' "${chatwoot_env}" >&2
+    return 1
+  fi
+}
+
+ensure_gateway_network() {
+  local internal driver
+  if ! docker network inspect "${gateway_network}" >/dev/null 2>&1; then
+    docker network create \
+      --driver bridge \
+      --internal \
+      --label com.rag-tcc.purpose=local-http-gateway \
+      "${gateway_network}" >/dev/null
+  fi
+
+  internal="$(docker network inspect --format '{{.Internal}}' "${gateway_network}")"
+  driver="$(docker network inspect --format '{{.Driver}}' "${gateway_network}")"
+  if [[ "${internal}" != "true" || "${driver}" != "bridge" ]]; then
+    printf \
+      'a rede %s precisa ser bridge e internal=true; encontrado driver=%s internal=%s\n' \
+      "${gateway_network}" \
+      "${driver}" \
+      "${internal}" >&2
+    return 1
+  fi
+}
+
+gateway_port() {
+  local configured
+  if [[ -n "${GATEWAY_HTTP_PORT:-}" ]]; then
+    configured="${GATEWAY_HTTP_PORT}"
+  else
+    configured="$(read_env_value "${gateway_env}" GATEWAY_HTTP_PORT)"
+  fi
+  configured="${configured:-8080}"
+  if [[ ! "${configured}" =~ ^[0-9]+$ ]] ||
+    ((configured < 1024 || configured > 65535)); then
+    printf 'GATEWAY_HTTP_PORT inválida: %s\n' "${configured}" >&2
+    return 1
+  fi
+  printf '%s\n' "${configured}"
+}
+
+validate_gateway_urls() {
+  local expected port rag_base chatwoot_frontend
+  port="$(gateway_port)"
+  expected="http://chatwoot.test:${port}"
+  rag_base="$(read_env_value "${app_env}" CHATWOOT_BASE_URL)"
+  chatwoot_frontend="$(read_env_value "${chatwoot_env}" CHATWOOT_FRONTEND_URL)"
+
+  if [[ "${rag_base}" != "${expected}" ]]; then
+    printf \
+      'CHATWOOT_BASE_URL precisa ser %s para o gateway local; encontrado %s\n' \
+      "${expected}" \
+      "${rag_base:-<vazio>}" >&2
+    return 1
+  fi
+  if [[ "${chatwoot_frontend}" != "${expected}" ]]; then
+    printf \
+      'CHATWOOT_FRONTEND_URL precisa ser %s para o gateway local; encontrado %s\n' \
+      "${expected}" \
+      "${chatwoot_frontend:-<vazio>}" >&2
+    return 1
+  fi
+}
+
+validate_config() {
+  require_runtime_files
+  validate_gateway_urls
+  gateway_compose config --quiet
+  app_compose config --quiet
+  chatwoot_compose config --quiet
+}
+
+start_stack() {
+  require_runtime_files
+  ensure_gateway_network
+  validate_config
+
+  app_compose up --detach --wait --wait-timeout "${wait_timeout}"
+  chatwoot_compose up --detach --wait --wait-timeout "${wait_timeout}"
+  gateway_compose up \
+    --detach \
+    --wait \
+    --wait-timeout "${wait_timeout}" \
+    --force-recreate
+  sync_chatwoot_integration
+}
+
+stop_stack() {
+  require_runtime_files
+  gateway_compose down --remove-orphans
+  chatwoot_compose down --remove-orphans
+  app_compose down --remove-orphans
+}
+
+show_status() {
+  require_runtime_files
+  printf 'Gateway\n'
+  gateway_compose ps --all
+  printf '\nAplicação RAG (Django)\n'
+  app_compose ps --all
+  printf '\nChatwoot\n'
+  chatwoot_compose ps --all
+}
+
+show_logs() {
+  require_runtime_files
+  gateway_compose logs --no-color caddy
+  app_compose logs --no-color \
+    "${app_migrate_service}" "${app_api_service}" "${app_worker_service}"
+  chatwoot_compose logs --no-color chatwoot-prepare chatwoot-rails chatwoot-sidekiq
+}
+
+smoke_test() {
+  local port
+  require_runtime_files
+  port="$(gateway_port)"
+
+  curl \
+    --fail \
+    --silent \
+    --show-error \
+    --resolve "gateway.test:${port}:127.0.0.1" \
+    "http://gateway.test:${port}/health/live" >/dev/null
+  curl \
+    --fail \
+    --silent \
+    --show-error \
+    --resolve "rag.test:${port}:127.0.0.1" \
+    "http://rag.test:${port}/health/live" >/dev/null
+  curl \
+    --fail \
+    --location \
+    --silent \
+    --show-error \
+    --resolve "chatwoot.test:${port}:127.0.0.1" \
+    "http://chatwoot.test:${port}/" >/dev/null
+
+  app_compose exec --no-TTY "${app_worker_service}" python -c \
+    "import urllib.request; urllib.request.urlopen('http://chatwoot.test:${port}/', timeout=10)"
+  chatwoot_compose exec --no-TTY chatwoot-sidekiq ruby -rnet/http -e \
+    "response = Net::HTTP.get_response(URI('http://rag.test:${port}/health/live')); abort(response.code) unless response.is_a?(Net::HTTPSuccess)"
+
+  printf 'gateway local validado no host e nos dois sentidos entre contêineres\n'
+}
+
+sync_chatwoot_integration() {
+  local pilot_real_users bot_enabled private_fetch port
+  local pre_chat_enabled pre_chat_email_required pre_chat_name_required
+  local webhook_url agent_bot_noop_url
+  require_runtime_files
+
+  pilot_real_users="$(read_env_value "${app_env}" PILOT_REAL_USERS_ENABLED)"
+  if [[ "${pilot_real_users,,}" == "true" ]]; then
+    printf \
+      'sync-chatwoot recusa usuários reais: PILOT_REAL_USERS_ENABLED=%s\n' \
+      "${pilot_real_users:-<vazio>}" >&2
+    return 1
+  fi
+
+  bot_enabled="$(read_env_value "${app_env}" CHATWOOT_BOT_ENABLED)"
+  if [[ "${bot_enabled,,}" != "true" ]]; then
+    printf \
+      'sincronização do Chatwoot ignorada: bot_enabled=%s\n' \
+      "${bot_enabled:-<vazio>}"
+    return 0
+  fi
+
+  private_fetch="$(
+    read_env_value "${chatwoot_env}" CHATWOOT_SAFE_FETCH_ALLOW_PRIVATE_NETWORK
+  )"
+  if [[ "${private_fetch,,}" != "true" ]]; then
+    printf '%s\n' \
+      'CHATWOOT_SAFE_FETCH_ALLOW_PRIVATE_NETWORK precisa ser true apenas no gateway local.' \
+      "Ajuste ${chatwoot_env}; mantenha false ao usar uma rede externa." >&2
+    return 1
+  fi
+
+  pre_chat_enabled="$(
+    read_boolean_env "${chatwoot_env}" CHATWOOT_PRE_CHAT_FORM_ENABLED true
+  )"
+  pre_chat_email_required="$(
+    read_boolean_env "${chatwoot_env}" CHATWOOT_PRE_CHAT_EMAIL_REQUIRED true
+  )"
+  pre_chat_name_required="$(
+    read_boolean_env "${chatwoot_env}" CHATWOOT_PRE_CHAT_NAME_REQUIRED true
+  )"
+  automation_transcript="$(
+    read_boolean_env "${chatwoot_env}" CHATWOOT_AUTOMATION_TRANSCRIPT true
+  )"
+  automation_inbox_teams="$(
+    read_env_value "${chatwoot_env}" CHATWOOT_AUTOMATION_INBOX_TEAMS
+  )"
+
+  port="$(gateway_port)"
+  webhook_url="http://rag.test:${port}/webhooks/chatwoot"
+  agent_bot_noop_url="${webhook_url}/agent-bot-noop"
+
+  app_compose exec --no-TTY "${app_api_service}" python -c '
+import json
+import os
+import sys
+
+mapping = {
+    "account_id": "CHATWOOT_ACCOUNT_ID",
+    "inbox_id": "CHATWOOT_INBOX_ID",
+    "agent_bot_id": "CHATWOOT_AGENT_BOT_ID",
+    "agent_bot_access_token": "CHATWOOT_AGENT_BOT_ACCESS_TOKEN",
+    "webhook_secret": "CHATWOOT_WEBHOOK_SECRET",
+}
+payload = {target: os.environ.get(source, "") for target, source in mapping.items()}
+missing = [source for target, source in mapping.items() if not payload[target]]
+if missing:
+    raise SystemExit("configuração Chatwoot incompleta na aplicação: " + ", ".join(missing))
+payload["webhook_url"] = sys.argv[1]
+payload["agent_bot_noop_url"] = sys.argv[2]
+
+def boolean_argument(value):
+    if value not in {"true", "false"}:
+        raise SystemExit("configuração booleana pré-chat inválida")
+    return value == "true"
+
+payload["pre_chat_form_enabled"] = boolean_argument(sys.argv[3])
+payload["pre_chat_email_required"] = boolean_argument(sys.argv[4])
+payload["pre_chat_name_required"] = boolean_argument(sys.argv[5])
+payload["automation_transcript"] = boolean_argument(sys.argv[6])
+payload["automation_inbox_teams"] = sys.argv[7]
+json.dump(payload, sys.stdout, separators=(",", ":"))
+' \
+    "${webhook_url}" \
+    "${agent_bot_noop_url}" \
+    "${pre_chat_enabled}" \
+    "${pre_chat_email_required}" \
+    "${pre_chat_name_required}" \
+    "${automation_transcript}" \
+    "${automation_inbox_teams}" |
+    chatwoot_compose exec --no-TTY chatwoot-rails \
+      /opt/rag-tcc-chatwoot/with-secrets.sh \
+      bundle exec rails runner /opt/rag-tcc-chatwoot/sync-rag-integration.rb
+}
+
+show_help() {
+  printf '%s\n' \
+    'Uso: scripts/local-stack <comando>' \
+    'Runtime da aplicação: Django/Django Ninja.' \
+    '' \
+    'Comandos:' \
+    '  config   valida as três composições sem imprimir segredos' \
+    '  up       cria/verifica a rede e inicia as três composições' \
+    '  ps       mostra o estado dos serviços' \
+    '  smoke    testa gateway, RAG -> Chatwoot e Chatwoot -> RAG' \
+    '  sync-chatwoot sincroniza URLs, subscriptions e credenciais sem exibi-las' \
+    '  logs     mostra logs operacionais sanitizados' \
+    '  down     encerra contêineres sem remover volumes nem a rede'
+}
+
+case "${1:-}" in
+  config)
+    validate_config
+    ;;
+  up)
+    start_stack
+    ;;
+  ps)
+    show_status
+    ;;
+  smoke)
+    smoke_test
+    ;;
+  sync-chatwoot)
+    sync_chatwoot_integration
+    ;;
+  logs)
+    show_logs
+    ;;
+  down)
+    stop_stack
+    ;;
+  help | --help | -h)
+    show_help
+    ;;
+  *)
+    show_help >&2
+    exit 2
+    ;;
+esac

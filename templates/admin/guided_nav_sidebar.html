@@ -1,0 +1,18 @@
+<button class="sticky toggle-nav-sidebar" id="toggle-nav-sidebar" aria-label="Alternar navegação"></button>
+<nav class="sticky guided-context-nav" id="nav-sidebar" aria-label="Navegação contextual">
+  <p class="guided-nav-context">{{ guided_sidebar.label }}</p>
+  <div class="module">
+    <table>
+      <caption><a class="section" href="{% url 'admin:index' %}">{{ guided_sidebar.title }}</a></caption>
+      <tbody>
+        {% for link in guided_sidebar.links %}
+          <tr{% if link.current %} class="current-model"{% endif %}>
+            <th scope="row">
+              <a href="{{ link.url }}"{% if link.current %} aria-current="page"{% endif %}>{{ link.label }}</a>
+            </th>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</nav>

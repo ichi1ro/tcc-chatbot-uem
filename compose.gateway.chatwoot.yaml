@@ -1,0 +1,12 @@
+services:
+  chatwoot-rails:
+    networks:
+      - gateway
+  chatwoot-sidekiq:
+    networks:
+      - gateway
+
+networks:
+  gateway:
+    name: ${GATEWAY_NETWORK_NAME:-rag-tcc-gateway}
+    external: true

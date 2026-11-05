@@ -1,0 +1,15 @@
+# Dependências diretas do ambiente de execução Django.
+celery==5.6.3
+Django==6.0.7
+django-ninja==1.6.2
+httpx==0.28.1
+langchain-core==1.5.3
+langchain-openai==1.4.1
+langchain-text-splitters==1.1.2
+pgvector==0.3.6
+psycopg[binary,pool]==3.3.4
+pydantic==2.13.4
+PyMuPDF==1.28.0
+redis==8.0.1
+uvicorn==0.51.0
+whitenoise==6.12.0

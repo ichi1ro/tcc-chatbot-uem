@@ -1,0 +1,19 @@
+{% if advanced_areas %}
+<button class="sticky toggle-nav-sidebar" id="toggle-nav-sidebar" aria-label="Alternar navegação"></button>
+<nav class="sticky advanced-navigation" id="nav-sidebar" aria-label="Áreas do painel">
+  <input type="search" id="nav-filter" placeholder="Filtrar…" aria-label="Filtrar opções do painel">
+  {% for area in advanced_areas %}
+    <details class="advanced-nav-area" data-current="{{ area.current|yesno:'true,false' }}"{% if area.current %} open{% endif %}>
+      <summary>{{ area.name }}</summary>
+      {% include "admin/area_models.html" with models=area.primary_models show_add=False %}
+      {% if area.additional_models %}
+        <details class="advanced-additional" data-current="{{ area.additional_current|yesno:'true,false' }}"{% if area.additional_current %} open{% endif %}>
+          <summary>Outras opções</summary>
+          {% include "admin/area_models.html" with models=area.additional_models show_add=False %}
+        </details>
+      {% endif %}
+    </details>
+  {% endfor %}
+</nav>
+
+{% endif %}

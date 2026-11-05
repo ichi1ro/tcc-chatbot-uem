@@ -1,0 +1,31 @@
+{% extends "admin/base_site.html" %}
+
+{% block content %}
+  <div id="content-main">
+    <p>Foram consultadas {{ scan.checked }} conversa(s) no Chatwoot.</p>
+    {% if scan.orphans %}
+      <h2>Conversas que não existem mais no Chatwoot</h2>
+      <p>Elas foram excluídas no Chatwoot. Ao confirmar, saem do painel com as mensagens e as entregas; as execuções do assistente continuam registradas, sem a conversa.</p>
+      <form method="post">
+        {% csrf_token %}
+        <ul>
+          {% for conversation in scan.orphans %}
+            <li>
+              <input type="hidden" name="conversation" value="{{ conversation.pk }}">
+              Conversa nº {{ conversation.external_id }} — {{ conversation.get_status_display }}{% if conversation.last_message_at %}, última mensagem em {{ conversation.last_message_at|date:"d/m/Y H:i" }}{% endif %}
+            </li>
+          {% endfor %}
+        </ul>
+        <div class="submit-row"><input type="submit" value="Excluir {{ scan.orphans|length }} conversa(s) do painel" class="default"></div>
+      </form>
+    {% else %}
+      <p>Nenhuma conversa do painel foi excluída no Chatwoot.</p>
+    {% endif %}
+    {% if scan.unchecked %}
+      <h2>Não foi possível conferir</h2>
+      <p>O Chatwoot não respondeu sobre estas conversas; elas continuam no painel. Tente de novo mais tarde.</p>
+      <ul>{% for conversation in scan.unchecked %}<li>Conversa nº {{ conversation.external_id }}</li>{% endfor %}</ul>
+    {% endif %}
+    <p><a href="{% url 'admin:rag_channels_conversation_changelist' %}">Voltar às conversas</a></p>
+  </div>
+{% endblock %}

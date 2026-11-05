@@ -1,0 +1,18 @@
+services:
+  django-api:
+    networks:
+      - django-public
+      - django-private
+      - django-egress
+      - gateway
+  django-worker:
+    networks:
+      - django-private
+      - django-egress
+      - gateway
+
+networks:
+  gateway:
+    name: ${GATEWAY_NETWORK_NAME:-rag-tcc-gateway}
+    external: true
+

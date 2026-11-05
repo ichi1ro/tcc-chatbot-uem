@@ -1,0 +1,307 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://rag-tcc.local/schemas/gold-set.schema.json",
+  "title": "Conjunto ouro anonimizado do RAG de pós-graduação da UEM",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "dataset_id",
+    "corpus_version",
+    "status",
+    "frozen_at",
+    "questions"
+  ],
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "dataset_id": {
+      "$ref": "#/$defs/key"
+    },
+    "corpus_version": {
+      "$ref": "#/$defs/key"
+    },
+    "status": {
+      "enum": [
+        "awaiting_institutional_questions",
+        "draft",
+        "frozen"
+      ]
+    },
+    "frozen_at": {
+      "oneOf": [
+        {
+          "type": "string",
+          "format": "date-time"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "questions": {
+      "type": "array",
+      "maxItems": 100,
+      "uniqueItems": true,
+      "items": {
+        "$ref": "#/$defs/question"
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "const": "frozen"
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "then": {
+        "properties": {
+          "frozen_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "questions": {
+            "minItems": 100,
+            "maxItems": 100,
+            "allOf": [
+              {
+                "contains": {
+                  "properties": {
+                    "split": {
+                      "const": "calibration"
+                    }
+                  },
+                  "required": [
+                    "split"
+                  ]
+                },
+                "minContains": 70,
+                "maxContains": 70
+              },
+              {
+                "contains": {
+                  "properties": {
+                    "split": {
+                      "const": "test"
+                    }
+                  },
+                  "required": [
+                    "split"
+                  ]
+                },
+                "minContains": 30,
+                "maxContains": 30
+              }
+            ]
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "frozen_at": {
+            "type": "null"
+          }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "key": {
+      "type": "string",
+      "minLength": 3,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]+$"
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "source_id",
+        "document_id",
+        "official_url",
+        "relevant_excerpt"
+      ],
+      "properties": {
+        "source_id": {
+          "$ref": "#/$defs/key"
+        },
+        "document_id": {
+          "$ref": "#/$defs/key"
+        },
+        "official_url": {
+          "type": "string",
+          "format": "uri",
+          "pattern": "^https://"
+        },
+        "relevant_excerpt": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 8000
+        }
+      }
+    },
+    "question": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "question_key",
+        "split",
+        "question",
+        "expected_answer",
+        "category",
+        "center",
+        "program",
+        "course",
+        "respondable",
+        "sources",
+        "anonymized"
+      ],
+      "properties": {
+        "question_key": {
+          "$ref": "#/$defs/key"
+        },
+        "split": {
+          "enum": [
+            "calibration",
+            "test"
+          ]
+        },
+        "question": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4000
+        },
+        "expected_answer": {
+          "oneOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 8000
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "category": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "center": {
+          "oneOf": [
+            {
+              "enum": [
+                "CCA",
+                "CCB",
+                "CCE",
+                "CCH",
+                "CCS",
+                "CSA",
+                "CTC"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "program": {
+          "oneOf": [
+            {
+              "enum": [
+                "PPU",
+                "PPB",
+                "PCC",
+                "PCV",
+                "PGP",
+                "PEM",
+                "PEQ",
+                "PEU",
+                "PEG",
+                "PSU",
+                "PDS"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "course": {
+          "oneOf": [
+            {
+              "enum": [
+                "masters",
+                "doctorate"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "respondable": {
+          "type": "boolean"
+        },
+        "sources": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/source"
+          }
+        },
+        "anonymized": {
+          "const": true
+        },
+        "expected_decision": {
+          "enum": [
+            "answer",
+            "clarify",
+            "handoff",
+            "reject",
+            "smalltalk"
+          ]
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "respondable": {
+                "const": true
+              }
+            },
+            "required": [
+              "respondable"
+            ]
+          },
+          "then": {
+            "properties": {
+              "expected_answer": {
+                "type": "string",
+                "minLength": 1
+              },
+              "sources": {
+                "minItems": 1
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "expected_answer": {
+                "type": "null"
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

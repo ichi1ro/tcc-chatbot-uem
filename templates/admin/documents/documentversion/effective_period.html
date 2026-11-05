@@ -1,0 +1,48 @@
+{% extends "admin/base_site.html" %}
+
+{% block content %}
+  <div id="content-main">
+    <p>
+      Altere somente quando <strong>{{ version.document.title }} — v{{ version.version_number }}</strong>
+      pode ser usado nas respostas. O conteúdo original e o texto já processado serão reutilizados.
+    </p>
+
+    {% if is_published %}
+      <ul class="messagelist">
+        <li class="warning" role="note">
+          Esta versão está no índice ativo. Ao salvar, o sistema criará uma revisão com o mesmo conteúdo e publicará um novo instantâneo do corpus. A versão atual continuará atendendo até a conclusão.
+        </li>
+      </ul>
+    {% elif requires_republication %}
+      <ul class="messagelist">
+        <li class="warning" role="note">
+          Esta versão já pertence a um instantâneo imutável do corpus. Ao salvar, o sistema criará uma revisão com o mesmo conteúdo e publicará o instantâneo atualizado.
+        </li>
+      </ul>
+    {% else %}
+      <p role="note">
+        Esta versão ainda não pertence ao índice ativo. A vigência será salva diretamente e nenhum novo upload será necessário.
+      </p>
+    {% endif %}
+
+    <form method="post" novalidate>
+      {% csrf_token %}
+      {{ form.non_field_errors }}
+      <fieldset class="module aligned">
+        {% for field in form %}
+          <div class="form-row{% if field.errors %} errors{% endif %}">
+            {{ field.errors }}
+            <div>
+              {{ field.label_tag }} {{ field }}
+              {% if field.help_text %}<div class="help">{{ field.help_text }}</div>{% endif %}
+            </div>
+          </div>
+        {% endfor %}
+      </fieldset>
+      <div class="submit-row">
+        <a href="{% url 'admin:documents_documentversion_review' version.pk %}" class="button cancel-link">Cancelar</a>
+        <input type="submit" value="{% if requires_republication %}Salvar vigência e republicar{% else %}Salvar vigência{% endif %}" class="default">
+      </div>
+    </form>
+  </div>
+{% endblock %}

@@ -1,0 +1,40 @@
+<div class="retrieved-evidence">
+  {% if evidence_cards %}
+    <p class="evidence-count">{{ evidence_cards|length }} evidência{{ evidence_cards|length|pluralize:"s" }} recuperada{{ evidence_cards|length|pluralize:"s" }}</p>
+    <ol class="evidence-list">
+      {% for card in evidence_cards %}
+        <li class="evidence-card">
+          <div class="evidence-header">
+            <span class="evidence-number" aria-label="Evidência {{ forloop.counter }}">{{ forloop.counter }}</span>
+            <div class="evidence-heading">
+              <h3>{{ card.title }}</h3>
+              <div class="evidence-meta">
+                <span>{{ card.page }}</span>
+                {% if card.version %}<span>Versão {{ card.version }}</span>{% endif %}
+                {% if card.section %}<span>{{ card.section }}</span>{% endif %}
+              </div>
+            </div>
+            {% if card.official_url %}<a class="evidence-source" href="{{ card.official_url }}" target="_blank" rel="noopener noreferrer">Abrir fonte oficial ↗</a>{% endif %}
+          </div>
+          <div class="evidence-passage"><p>{{ card.passage }}</p></div>
+          {% if card.context %}
+            <details class="evidence-detail">
+              <summary>Contexto ampliado</summary>
+              <div class="evidence-context">{{ card.context }}</div>
+            </details>
+          {% endif %}
+          {% if card.metadata %}
+            <details class="evidence-detail">
+              <summary>Detalhes técnicos</summary>
+              <dl class="evidence-metadata">
+                {% for entry in card.metadata %}<div><dt>{{ entry.label }}</dt><dd>{{ entry.value }}</dd></div>{% endfor %}
+              </dl>
+            </details>
+          {% endif %}
+        </li>
+      {% endfor %}
+    </ol>
+  {% else %}
+    <p class="evidence-empty">Nenhuma evidência recuperada nesta execução.</p>
+  {% endif %}
+</div>

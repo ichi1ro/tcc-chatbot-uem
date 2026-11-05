@@ -1,0 +1,127 @@
+{% extends "admin/base_site.html" %}
+{% load static %}
+
+{% block extrastyle %}
+  {{ block.super }}
+  <link rel="stylesheet" href="{% static 'admin/css/dashboard.css' %}">
+  <style>
+    .corpus-header, .corpus-card, .corpus-empty, .admin-area-card { background: var(--darkened-bg); border: 1px solid var(--border-color); border-radius: 8px; padding: 1rem 1.2rem; }
+    .corpus-header { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 1rem; margin-bottom: 1rem; }
+    .corpus-header p, .corpus-card p { margin: .35rem 0; }
+    .corpus-actions { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; }
+    .corpus-actions a { display: inline-block; }
+    .corpus-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 1rem; margin-top: 1rem; }
+    .corpus-card h2 { margin-top: 0; }
+    .corpus-status { display: inline-block; border-radius: 999px; font-weight: 600; padding: .25rem .65rem; }
+    .corpus-status.success { background: #d9f2e3; color: #14532d; }
+    .corpus-status.warning { background: #fff1c2; color: #713f12; }
+    .corpus-status.danger { background: #f9d6d5; color: #7f1d1d; }
+    .corpus-status.progress { background: #dbeafe; color: #1e3a8a; }
+    .corpus-status.neutral { background: var(--selected-bg); color: var(--body-fg); }
+    .corpus-version { color: var(--body-quiet-color); }
+    .corpus-alert { border-left: 4px solid var(--message-warning-bg); margin: 1rem 0; padding: .8rem 1rem; background: var(--darkened-bg); }
+    .admin-areas { margin-top: 2rem; }
+    .admin-area-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1rem; }
+    .admin-area-card h3 { margin-top: 0; }
+    .admin-area-card ul { margin-bottom: 0; padding-left: 1.2rem; }
+    .admin-area-card li { margin: .45rem 0; }
+    .admin-area-add { font-size: .8rem; margin-left: .35rem; }
+  </style>
+{% endblock %}
+
+{% block coltype %}colM{% endblock %}
+{% block bodyclass %}{{ block.super }} dashboard corpus-dashboard{% endblock %}
+{% block nav-breadcrumbs %}{% endblock %}
+{% block nav-sidebar %}{% endblock %}
+
+{% block content %}
+  <main id="content-main">
+    <section class="corpus-header" aria-labelledby="corpus-heading">
+      <div>
+        <h1 id="corpus-heading">Corpus do assistente</h1>
+        {% if dashboard.active_index %}
+          <p><strong>Índice em uso:</strong> {{ dashboard.active_index.version }}</p>
+          <p>{{ dashboard.active_index.document_count }} documento(s), {{ dashboard.active_index.child_count }} fragmento(s). Ativado em {{ dashboard.active_index.activated_at|date:"d/m/Y H:i" }}.</p>
+        {% else %}
+          <p><strong>O assistente ainda não possui corpus publicado.</strong></p>
+        {% endif %}
+      </div>
+      <div class="corpus-actions">
+        {% if can_add_document %}<a class="button" href="{% url 'admin:documents_document_upload' %}">Adicionar documento</a>{% endif %}
+      </div>
+    </section>
+
+    {% if dashboard.pending_publication %}
+      <aside class="corpus-alert" aria-live="polite">
+        <strong>Publicação em andamento.</strong>
+        O índice {{ dashboard.pending_publication.pk }} está {{ dashboard.pending_publication.get_status_display|lower }}. O índice anterior continua atendendo até a conclusão.
+      </aside>
+    {% endif %}
+
+    {% if dashboard.documents %}
+      <section class="corpus-grid" aria-label="Documentos do corpus">
+        {% for item in dashboard.documents %}
+          <article class="corpus-card">
+            <h2>{{ item.document.title }}</h2>
+            <p><span class="corpus-status {{ item.tone }}">{{ item.label }}</span></p>
+            <p>{{ item.detail }}</p>
+            {% if item.latest_version %}
+              <p class="corpus-version">Versão mais recente: v{{ item.latest_version.version_number }} · {{ item.latest_version.original_filename }}</p>
+            {% endif %}
+            {% if item.indexed_version and not item.is_published_latest %}
+              <p><strong>Em uso agora:</strong> v{{ item.indexed_version.version_number }}</p>
+            {% endif %}
+            {% if item.indexed_version.starts_in_future %}
+              <aside class="corpus-alert" role="alert">
+                <strong>Está no índice, mas ainda não responde.</strong>
+                O bot só poderá usar esta versão a partir de {{ item.indexed_version.effective_date|date:"d/m/Y" }}.
+              </aside>
+            {% elif item.indexed_version.is_past_effective_period %}
+              <aside class="corpus-alert" role="alert">
+                <strong>Está no índice, mas fora da vigência.</strong>
+                O bot deixou de usar esta versão após {{ item.indexed_version.effective_until|date:"d/m/Y" }}.
+              </aside>
+            {% endif %}
+            {% if item.document.official_url %}
+              <p><a href="{{ item.document.official_url }}" rel="noopener noreferrer" target="_blank">Abrir fonte oficial</a></p>
+            {% endif %}
+            <div class="corpus-actions">
+              {% if item.latest_version %}<a class="button" href="{% url 'admin:documents_documentversion_review' item.latest_version.pk %}">Abrir e revisar</a>{% endif %}
+              {% if item.latest_version %}<a href="{% url 'admin:documents_documentversion_effective_period' item.latest_version.pk %}">Alterar vigência</a>{% endif %}
+              {% if can_add_document %}<a href="{% url 'admin:documents_document_upload_version' item.document.pk %}">Enviar nova versão</a>{% endif %}
+            </div>
+          </article>
+        {% endfor %}
+      </section>
+    {% else %}
+      <section class="corpus-empty">
+        <h2>Nenhum documento enviado</h2>
+        <p>Comece adicionando o primeiro PDF que será revisado e publicado no assistente.</p>
+      </section>
+    {% endif %}
+
+    {% if guided_home_apps %}
+      <section class="admin-areas" aria-labelledby="admin-areas-heading">
+        <h2 id="admin-areas-heading">Outras áreas do painel</h2>
+        <p>Escolha uma área aqui. Nas telas seguintes, a barra lateral mostrará somente as opções daquele contexto.</p>
+        <div class="admin-area-grid">
+          {% for app in guided_home_apps %}
+            <article class="admin-area-card">
+              <h3>{{ app.name }}</h3>
+              <ul>
+                {% for model in app.models %}
+                  <li>
+                    {% if model.admin_url %}<a href="{{ model.admin_url }}">{{ model.name }}</a>{% else %}{{ model.name }}{% endif %}
+                    {% if model.add_url %}<a class="admin-area-add" href="{{ model.add_url }}">Adicionar</a>{% endif %}
+                  </li>
+                {% endfor %}
+              </ul>
+            </article>
+          {% endfor %}
+        </div>
+      </section>
+    {% endif %}
+  </main>
+{% endblock %}
+
+{% block sidebar %}{% endblock %}

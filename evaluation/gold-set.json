@@ -1,0 +1,8 @@
+{
+  "$schema": "./gold-set.schema.json",
+  "dataset_id": "requisitos-rag-tcc-gold-v1",
+  "corpus_version": "awaiting-curated-corpus",
+  "status": "awaiting_institutional_questions",
+  "frozen_at": null,
+  "questions": []
+}

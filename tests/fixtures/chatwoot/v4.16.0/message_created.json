@@ -1,0 +1,52 @@
+{
+  "account": {
+    "id": 1,
+    "name": "Conta acadêmica de teste"
+  },
+  "additional_attributes": {},
+  "content": "Qual é o prazo para qualificação?",
+  "content_attributes": {},
+  "content_type": "text",
+  "conversation": {
+    "account": {
+      "id": 1,
+      "name": "Conta acadêmica de teste"
+    },
+    "created_at": 1784970000,
+    "id": 42,
+    "inbox_id": 2,
+    "labels": [],
+    "meta": {
+      "assignee": null,
+      "assignee_type": null,
+      "hmac_verified": true,
+      "sender": {
+        "email": "fixture@example.invalid",
+        "id": 501,
+        "name": "Contato Fictício",
+        "phone_number": "+5500000000000",
+        "type": "contact"
+      },
+      "team": null
+    },
+    "status": "pending",
+    "timestamp": 1784970060,
+    "updated_at": 1784970060.0
+  },
+  "created_at": "2026-07-25T12:01:00.000Z",
+  "event": "message_created",
+  "id": 701,
+  "inbox": {
+    "id": 2,
+    "name": "Secretaria CTC"
+  },
+  "message_type": "incoming",
+  "private": false,
+  "sender": {
+    "email": "fixture@example.invalid",
+    "id": 501,
+    "name": "Contato Fictício",
+    "phone_number": "+5500000000000"
+  },
+  "source_id": "fixture-message-source"
+}

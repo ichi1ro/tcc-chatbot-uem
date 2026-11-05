@@ -1,0 +1,188 @@
+#
+# Este arquivo é gerado automaticamente pelo pip-compile com Python 3.14
+# por meio do seguinte comando:
+#
+#    pip-compile --output-file=requirements.lock --strip-extras requirements.in
+#
+amqp==5.3.1
+    # exigido por kombu
+annotated-types==0.8.0
+    # exigido por pydantic
+anyio==4.14.2
+    # exigido por
+    #   httpx
+    #   langsmith
+    #   openai
+asgiref==3.12.1
+    # exigido por django
+billiard==4.2.4
+    # exigido por celery
+celery==5.6.3
+    # exigido por -r requirements.in
+certifi==2026.7.22
+    # exigido por
+    #   httpcore
+    #   httpx
+    #   requests
+charset-normalizer==3.4.9
+    # exigido por requests
+click==8.4.2
+    # exigido por
+    #   celery
+    #   click-didyoumean
+    #   click-plugins
+    #   click-repl
+    #   uvicorn
+click-didyoumean==0.3.1
+    # exigido por celery
+click-plugins==1.1.1.2
+    # exigido por celery
+click-repl==0.3.0
+    # exigido por celery
+distro==1.9.0
+    # exigido por
+    #   langsmith
+    #   openai
+django==6.0.7
+    # exigido por
+    #   -r requirements.in
+    #   django-ninja
+django-ninja==1.6.2
+    # exigido por -r requirements.in
+h11==0.16.0
+    # exigido por
+    #   httpcore
+    #   uvicorn
+httpcore==1.0.9
+    # exigido por httpx
+httpx==0.28.1
+    # exigido por
+    #   -r requirements.in
+    #   langsmith
+    #   openai
+idna==3.18
+    # exigido por
+    #   anyio
+    #   httpx
+    #   requests
+jiter==0.16.0
+    # exigido por openai
+jsonpatch==1.33
+    # exigido por langchain-core
+jsonpointer==3.1.1
+    # exigido por jsonpatch
+kombu==5.6.2
+    # exigido por celery
+langchain-core==1.5.3
+    # exigido por
+    #   -r requirements.in
+    #   langchain-openai
+    #   langchain-text-splitters
+langchain-openai==1.4.1
+    # exigido por -r requirements.in
+langchain-protocol==0.0.18
+    # exigido por langchain-core
+langchain-text-splitters==1.1.2
+    # exigido por -r requirements.in
+langsmith==0.10.15
+    # exigido por langchain-core
+numpy==2.5.1
+    # exigido por pgvector
+openai==2.52.0
+    # exigido por langchain-openai
+orjson==3.11.9
+    # exigido por langsmith
+packaging==26.2
+    # exigido por
+    #   kombu
+    #   langchain-core
+    #   langsmith
+pgvector==0.3.6
+    # exigido por -r requirements.in
+prompt-toolkit==3.0.53
+    # exigido por click-repl
+psycopg==3.3.4
+    # exigido por -r requirements.in
+psycopg-binary==3.3.4
+    # exigido por psycopg
+psycopg-pool==3.3.1
+    # exigido por psycopg
+pydantic==2.13.4
+    # exigido por
+    #   -r requirements.in
+    #   django-ninja
+    #   langchain-core
+    #   langsmith
+    #   openai
+pydantic-core==2.46.4
+    # exigido por pydantic
+pymupdf==1.28.0
+    # exigido por -r requirements.in
+python-dateutil==2.9.0.post0
+    # exigido por celery
+pyyaml==6.0.3
+    # exigido por langchain-core
+redis==8.0.1
+    # exigido por -r requirements.in
+regex==2026.7.19
+    # exigido por tiktoken
+requests==2.34.2
+    # exigido por
+    #   langsmith
+    #   requests-toolbelt
+    #   tiktoken
+requests-toolbelt==1.0.0
+    # exigido por langsmith
+six==1.17.0
+    # exigido por python-dateutil
+sniffio==1.3.1
+    # exigido por
+    #   langsmith
+    #   openai
+sqlparse==0.5.5
+    # exigido por django
+tenacity==9.1.4
+    # exigido por langchain-core
+tiktoken==0.13.0
+    # exigido por langchain-openai
+tqdm==4.70.0
+    # exigido por openai
+typing-extensions==4.16.0
+    # exigido por
+    #   langchain-core
+    #   langchain-protocol
+    #   langsmith
+    #   openai
+    #   psycopg-pool
+    #   pydantic
+    #   pydantic-core
+    #   typing-inspection
+typing-inspection==0.4.2
+    # exigido por pydantic
+tzdata==2026.3
+    # exigido por kombu
+tzlocal==5.4.4
+    # exigido por celery
+urllib3==2.7.0
+    # exigido por requests
+uuid-utils==0.17.0
+    # exigido por
+    #   langchain-core
+    #   langsmith
+uvicorn==0.51.0
+    # exigido por -r requirements.in
+vine==5.1.0
+    # exigido por
+    #   amqp
+    #   celery
+    #   kombu
+wcwidth==0.8.2
+    # exigido por prompt-toolkit
+websockets==17.0.1
+    # exigido por langsmith
+whitenoise==6.12.0
+    # exigido por -r requirements.in
+xxhash==3.8.1
+    # exigido por langsmith
+zstandard==0.25.0
+    # exigido por langsmith

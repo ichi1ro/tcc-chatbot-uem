@@ -1,0 +1,73 @@
+{% extends "admin/base_site.html" %}
+
+{% block extrastyle %}
+  {{ block.super }}
+  <style>
+    .log-intro { color: var(--body-quiet-color); max-width: 85ch; line-height: 1.6; }
+    .log-filters { display: flex; flex-wrap: wrap; align-items: end; gap: 1rem; padding: 1.2rem; border: 1px solid var(--hairline-color); border-radius: 8px; margin: 1.2rem 0; background: var(--darkened-bg); }
+    .log-filter label { display: block; margin-bottom: .4rem; font-weight: 600; }
+    .log-filter input, .log-filter select { max-width: 100%; min-height: 36px; box-sizing: border-box; }
+    .log-actions { display: flex; gap: 1rem; align-items: center; }
+    .log-results { overflow-x: auto; border: 1px solid var(--hairline-color); border-radius: 8px; }
+    .log-results table { width: 100%; }
+    .log-results th { white-space: nowrap; }
+    .log-results td { vertical-align: top; padding: 1rem .7rem; }
+    .log-time { white-space: nowrap; }
+    .log-summary { min-width: 240px; max-width: 650px; overflow-wrap: anywhere; line-height: 1.5; }
+    .log-type, .log-id { display: block; font-size: .85rem; color: var(--body-quiet-color); margin-top: .4rem; }
+    .log-id { overflow-wrap: anywhere; }
+    .log-level { display: inline-block; font-weight: 600; border-radius: 5px; padding: .3rem .55rem; white-space: nowrap; }
+    .log-level.info { background: var(--selected-bg); color: var(--body-fg); }
+    .log-level.warning { background: #fff1c2; color: #713f12; }
+    .log-level.error { background: #f9d6d5; color: #7f1d1d; }
+    .log-summary details { margin-top: .6rem; }
+    .log-summary summary { cursor: pointer; color: var(--link-fg); }
+    .log-summary pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: .85rem; }
+    .log-pagination { display: flex; flex-wrap: wrap; gap: 1rem; align-items: center; margin-top: 1.2rem; }
+  </style>
+{% endblock %}
+
+{% block breadcrumbs %}
+  <div class="breadcrumbs"><a href="{% url 'admin:index' %}">Início</a> &rsaquo; Logs &rsaquo; Todos os logs</div>
+{% endblock %}
+
+{% block content %}
+<main id="content-main">
+  <p class="log-intro">Consulte os eventos e o processamento de todas as áreas autorizadas. Os registros mais recentes aparecem primeiro. As execuções mostram seu estado mais recente; ações administrativas e eventos documentais preservam o histórico das ações registradas.</p>
+  <form method="get" class="log-filters">
+    {{ form.non_field_errors }}
+    {% for field in form %}<div class="log-filter">{{ field.label_tag }}{{ field }}{{ field.errors }}</div>{% endfor %}
+    <div class="log-actions"><button type="submit" class="button">Filtrar</button><a href="{% url 'admin:logs_feed' %}">Limpar filtros</a></div>
+  </form>
+  <p>{{ page_obj.paginator.count }} registro{{ page_obj.paginator.count|pluralize:"s" }} encontrado{{ page_obj.paginator.count|pluralize:"s" }}. <a href="">Atualizar</a></p>
+  <div class="log-results">
+    <table>
+      <thead><tr><th scope="col">Data e hora</th><th scope="col">Área / origem</th><th scope="col">Nível / situação</th><th scope="col">Registro</th><th scope="col">Responsável</th></tr></thead>
+      <tbody>
+        {% for row in page_obj %}
+          <tr>
+            <td class="log-time">{{ row.log_time|date:"d/m/Y" }}<br>{{ row.log_time|date:"H:i:s" }}</td>
+            <td>{{ row.area_label }}<span class="log-type">{{ row.source_label }}</span></td>
+            <td><span class="log-level {{ row.log_level }}">{{ row.level_label }}</span><span class="log-type">{{ row.status_label }}</span></td>
+            <td class="log-summary">
+              {% if row.url %}<a href="{{ row.url }}">{{ row.log_summary|truncatechars:220 }}</a>{% else %}{{ row.log_summary|truncatechars:220 }}{% endif %}
+              <span class="log-id">ID: {{ row.log_pk }}</span>
+              {% if row.log_detail or row.log_summary|length > 220 %}
+                <details><summary>Ver detalhes</summary><pre>{{ row.log_summary }}</pre>{% if row.log_detail %}<pre>{{ row.log_detail }}</pre>{% endif %}</details>
+              {% endif %}
+            </td>
+            <td>{{ row.log_actor|default:"Sistema" }}</td>
+          </tr>
+        {% empty %}<tr><td colspan="5">Nenhum registro encontrado para os filtros informados.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% if page_obj.paginator.num_pages > 1 %}
+    <nav class="log-pagination" aria-label="Páginas dos logs">
+      {% if page_obj.has_previous %}<a href="?{{ filter_query }}&amp;page={{ page_obj.previous_page_number }}">Anterior</a>{% endif %}
+      <span>Página {{ page_obj.number }} de {{ page_obj.paginator.num_pages }}</span>
+      {% if page_obj.has_next %}<a href="?{{ filter_query }}&amp;page={{ page_obj.next_page_number }}">Próxima</a>{% endif %}
+    </nav>
+  {% endif %}
+</main>
+{% endblock %}

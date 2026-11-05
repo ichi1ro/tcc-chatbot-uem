@@ -1,0 +1,10 @@
+{% extends "admin/change_form.html" %}
+
+{% block object-tools-items %}
+  {% if original and perms.documents.add_document and perms.documents.change_document %}
+    <li>
+      <a href="{% url 'admin:documents_document_upload_version' original.pk %}">Enviar nova versão</a>
+    </li>
+  {% endif %}
+  {{ block.super }}
+{% endblock %}

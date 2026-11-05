@@ -1,0 +1,10 @@
+{% extends "admin/change_form.html" %}
+
+{% block object-tools-items %}
+  {% if original and perms.documents.publish_document %}
+    <li>
+      <a href="{% url 'admin:documents_documentversion_effective_period' original.pk %}">Alterar vigência</a>
+    </li>
+  {% endif %}
+  {{ block.super }}
+{% endblock %}

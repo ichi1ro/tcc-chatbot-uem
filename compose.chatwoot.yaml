@@ -1,0 +1,207 @@
+name: rag-tcc-chatwoot
+
+x-logging: &logging
+  # Rotação pelo Docker. Sem LOG_MAX_SIZE, o limite (1000g) equivale ao padrão sem rotação.
+  driver: json-file
+  options:
+    max-size: ${LOG_MAX_SIZE:-1000g}
+    max-file: ${LOG_MAX_FILES:-1}
+
+x-chatwoot-common: &chatwoot-common
+  logging: *logging
+  image: chatwoot/chatwoot:v4.16.0-ce@sha256:b7586df5482800128993be6cfbf6b2e462ab798c6145216ba0690604ae0e2af1
+  platform: linux/amd64
+  env_file:
+    - path: ${CHATWOOT_ENV_FILE:-.env.chatwoot}
+      required: false
+  environment: &chatwoot-environment
+    NODE_ENV: production
+    RAILS_ENV: production
+    INSTALLATION_ENV: docker
+    FRONTEND_URL: ${CHATWOOT_FRONTEND_URL:-http://127.0.0.1:3000}
+    FORCE_SSL: ${CHATWOOT_FORCE_SSL:-false}
+    DEFAULT_LOCALE: ${CHATWOOT_DEFAULT_LOCALE:-pt_BR}
+    ENABLE_ACCOUNT_SIGNUP: "false"
+    ACTIVE_STORAGE_SERVICE: local
+    RAILS_LOG_TO_STDOUT: "true"
+    LOG_LEVEL: ${CHATWOOT_LOG_LEVEL:-info}
+    SAFE_FETCH_ALLOW_PRIVATE_NETWORK: ${CHATWOOT_SAFE_FETCH_ALLOW_PRIVATE_NETWORK:-false}
+    MAILER_SENDER_EMAIL: ${CHATWOOT_MAILER_SENDER_EMAIL:-CTC UEM <noreply@example.invalid>}
+    POSTGRES_HOST: chatwoot-postgres
+    POSTGRES_PORT: "5432"
+    POSTGRES_DATABASE: chatwoot
+    POSTGRES_USERNAME: chatwoot
+    REDIS_URL: redis://chatwoot-redis:6379
+    CHATWOOT_POSTGRES_PASSWORD_FILE: /run/secrets/chatwoot_postgres_password
+    CHATWOOT_REDIS_PASSWORD_FILE: /run/secrets/chatwoot_redis_password
+    CHATWOOT_SECRET_KEY_BASE_FILE: /run/secrets/chatwoot_secret_key_base
+  entrypoint:
+    - /opt/rag-tcc-chatwoot/with-secrets.sh
+  secrets:
+    - chatwoot_postgres_password
+    - chatwoot_redis_password
+    - chatwoot_secret_key_base
+  volumes:
+    - chatwoot-storage:/app/storage
+    - ./docker/chatwoot/with-secrets.sh:/opt/rag-tcc-chatwoot/with-secrets.sh:ro
+    - ./docker/chatwoot/sync-rag-integration.rb:/opt/rag-tcc-chatwoot/sync-rag-integration.rb:ro
+    - ./docker/chatwoot/team.json.jbuilder:/app/app/views/api/v1/models/_team.json.jbuilder:ro
+  tmpfs:
+    - /tmp:size=128m,mode=1777
+    - /app/tmp:size=256m,mode=1777
+    - /app/log:size=64m,mode=1777
+  cap_drop:
+    - ALL
+  cap_add:
+    - DAC_READ_SEARCH
+  security_opt:
+    - no-new-privileges:true
+  stop_grace_period: 60s
+
+services:
+  chatwoot-prepare:
+    <<: *chatwoot-common
+    command:
+      - bundle
+      - exec
+      - rails
+      - db:chatwoot_prepare
+    depends_on:
+      chatwoot-postgres:
+        condition: service_healthy
+      chatwoot-redis:
+        condition: service_healthy
+    networks:
+      - chatwoot-private
+    restart: "no"
+
+  chatwoot-rails:
+    <<: *chatwoot-common
+    command:
+      - docker/entrypoints/rails.sh
+      - bundle
+      - exec
+      - rails
+      - server
+      - -p
+      - "3000"
+      - -b
+      - 0.0.0.0
+    depends_on:
+      chatwoot-prepare:
+        condition: service_completed_successfully
+    ports:
+      - "${CHATWOOT_BIND_ADDRESS:-127.0.0.1}:${CHATWOOT_PORT:-3000}:3000"
+    networks:
+      - chatwoot-public
+      - chatwoot-private
+      - chatwoot-egress
+    restart: unless-stopped
+    healthcheck:
+      test:
+        - CMD
+        - ruby
+        - -rnet/http
+        - -e
+        - >-
+          response = Net::HTTP.get_response(URI('http://127.0.0.1:3000/'));
+          exit(response.code.to_i < 500 ? 0 : 1)
+      interval: 15s
+      timeout: 5s
+      start_period: 60s
+      retries: 10
+
+  chatwoot-sidekiq:
+    <<: *chatwoot-common
+    command:
+      - bundle
+      - exec
+      - sidekiq
+      - -C
+      - config/sidekiq.yml
+    depends_on:
+      chatwoot-prepare:
+        condition: service_completed_successfully
+    networks:
+      - chatwoot-private
+      - chatwoot-egress
+    restart: unless-stopped
+
+  chatwoot-postgres:
+    logging: *logging
+    image: pgvector/pgvector:0.8.1-pg17-bookworm@sha256:99a149d3c84cfb0f32d8da7d72737e4643468787220af2223418730f8e9e9cdc
+    platform: linux/amd64
+    environment:
+      POSTGRES_DB: chatwoot
+      POSTGRES_USER: chatwoot
+      POSTGRES_PASSWORD_FILE: /run/secrets/chatwoot_postgres_password
+    secrets:
+      - chatwoot_postgres_password
+    volumes:
+      - chatwoot-postgres-data:/var/lib/postgresql/data
+    networks:
+      - chatwoot-private
+    restart: unless-stopped
+    stop_grace_period: 60s
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U chatwoot -d chatwoot"]
+      interval: 10s
+      timeout: 5s
+      start_period: 20s
+      retries: 10
+
+  chatwoot-redis:
+    logging: *logging
+    image: redis:8.0.3-bookworm@sha256:97a98080e13ec15bc4684baa57e6f25a8cbce5c0372789194d04bfd178cb34d4
+    platform: linux/amd64
+    read_only: true
+    environment:
+      CHATWOOT_REDIS_PASSWORD_FILE: /run/secrets/chatwoot_redis_password
+    entrypoint:
+      - /opt/rag-tcc-chatwoot/redis-entrypoint.sh
+    secrets:
+      - chatwoot_redis_password
+    volumes:
+      - chatwoot-redis-data:/data
+      - ./docker/chatwoot/redis-entrypoint.sh:/opt/rag-tcc-chatwoot/redis-entrypoint.sh:ro
+      - ./docker/chatwoot/redis-healthcheck.sh:/opt/rag-tcc-chatwoot/redis-healthcheck.sh:ro
+    tmpfs:
+      - /run/redis:size=1m,mode=0700
+      - /tmp:size=16m,mode=1777
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - DAC_READ_SEARCH
+      - SETGID
+      - SETUID
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - chatwoot-private
+    restart: unless-stopped
+    stop_grace_period: 30s
+    healthcheck:
+      test: ["CMD", "/opt/rag-tcc-chatwoot/redis-healthcheck.sh"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+networks:
+  chatwoot-public:
+  chatwoot-egress:
+  chatwoot-private:
+    internal: true
+
+volumes:
+  chatwoot-storage:
+  chatwoot-postgres-data:
+  chatwoot-redis-data:
+
+secrets:
+  chatwoot_postgres_password:
+    file: ${CHATWOOT_POSTGRES_PASSWORD_FILE:?CHATWOOT_POSTGRES_PASSWORD_FILE is required}
+  chatwoot_redis_password:
+    file: ${CHATWOOT_REDIS_PASSWORD_FILE:?CHATWOOT_REDIS_PASSWORD_FILE is required}
+  chatwoot_secret_key_base:
+    file: ${CHATWOOT_SECRET_KEY_BASE_FILE:?CHATWOOT_SECRET_KEY_BASE_FILE is required}

@@ -1,0 +1,40 @@
+<style>
+  .advanced-home { width: 100%; }
+  .advanced-actions { margin: 0 0 24px; }
+  .advanced-areas { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr)); gap: 20px; align-items: start; }
+  .advanced-area { border: 1px solid var(--hairline-color); border-radius: 6px; overflow: hidden; margin: 0; }
+  .advanced-area h2 { margin: 0; padding: 14px 16px; }
+  .advanced-area table, .advanced-navigation table { width: 100%; }
+  .advanced-area th, .advanced-area td { padding: 12px 16px; }
+  .advanced-area td { text-align: right; }
+  .advanced-additional { border-top: 1px solid var(--hairline-color); }
+  .advanced-additional summary { padding: 12px 16px; cursor: pointer; color: var(--link-fg); }
+  .advanced-nav-area { border-bottom: 1px solid var(--hairline-color); }
+  .advanced-nav-area > summary { padding: 14px 12px; font-weight: 600; cursor: pointer; }
+  .advanced-navigation .advanced-additional summary { font-size: .8rem; padding: 10px 12px; }
+  #nav-sidebar.advanced-navigation th { width: auto; padding: 10px 12px; }
+  .advanced-navigation a[aria-current="page"] { font-weight: 700; color: var(--link-selected-fg); }
+  .advanced-navigation .current-model { background: var(--selected-row); }
+  .advanced-area summary:focus-visible, .advanced-navigation summary:focus-visible { outline: 2px solid var(--link-fg); outline-offset: -2px; }
+</style>
+<script>
+  document.addEventListener('DOMContentLoaded', function () {
+    const navigation = document.querySelector('.advanced-navigation');
+    if (!navigation) return;
+    const filter = navigation.querySelector('#nav-filter');
+    function expandMatches() {
+      const value = filter.value.trim().toLocaleLowerCase();
+      navigation.querySelectorAll('details').forEach(function (section) {
+        section.open = value
+          ? Array.from(section.querySelectorAll('th a')).some(link => link.textContent.toLocaleLowerCase().includes(value))
+          : section.dataset.current === 'true';
+      });
+    }
+    filter.addEventListener('input', expandMatches);
+    filter.addEventListener('change', expandMatches);
+    filter.addEventListener('keyup', function (event) {
+      if (event.key === 'Escape') expandMatches();
+    });
+    if (filter.value) expandMatches();
+  });
+</script>

@@ -1,0 +1,193 @@
+name: rag-tcc-django
+
+x-logging: &logging
+  # Rotação pelo Docker. Sem LOG_MAX_SIZE, o limite (1000g) equivale ao padrão sem rotação.
+  driver: json-file
+  options:
+    max-size: ${LOG_MAX_SIZE:-1000g}
+    max-file: ${LOG_MAX_FILES:-1}
+
+x-django-common: &django-common
+  logging: *logging
+  image: ${RAG_TCC_DJANGO_IMAGE:-rag-tcc-django:local}
+  env_file:
+    - path: ${RAG_TCC_DJANGO_ENV_FILE:-.env.django}
+      required: false
+  environment: &django-environment
+    DJANGO_DATABASE_URL: postgresql://rag_tcc_django@django-postgres:5432/rag_tcc_django
+    DJANGO_DATABASE_PASSWORD_FILE: /run/secrets/django_postgres_password
+    DJANGO_SECRET_KEY_FILE: /run/secrets/django_secret_key
+    CELERY_BROKER_URL: redis://django-redis:6379/0
+    CELERY_RESULT_BACKEND: redis://django-redis:6379/1
+  secrets:
+    - django_postgres_password
+    - django_secret_key
+  read_only: true
+  tmpfs:
+    - /tmp:size=64m,mode=1777
+  cap_drop:
+    - ALL
+  security_opt:
+    - no-new-privileges:true
+  init: true
+  stop_grace_period: 30s
+
+services:
+  django-migrate:
+    <<: *django-common
+    command: ["migrate"]
+    depends_on:
+      django-postgres:
+        condition: service_healthy
+    volumes:
+      - django-static:/var/lib/rag-tcc-django/static
+    networks:
+      - django-private
+    restart: "no"
+
+  django-api:
+    <<: *django-common
+    command: ["api"]
+    depends_on:
+      django-migrate:
+        condition: service_completed_successfully
+      django-redis:
+        condition: service_healthy
+    ports:
+      - "${DJANGO_BIND_ADDRESS:-127.0.0.1}:${DJANGO_PORT:-8001}:8001"
+    volumes:
+      - django-media:/var/lib/rag-tcc-django/media
+      - django-static:/var/lib/rag-tcc-django/static:ro
+    networks:
+      - django-public
+      - django-private
+      - django-egress
+    restart: unless-stopped
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - >-
+          import urllib.request;
+          urllib.request.urlopen('http://127.0.0.1:8001/health/ready', timeout=2)
+      interval: 10s
+      timeout: 3s
+      start_period: 20s
+      retries: 5
+
+  django-worker:
+    <<: *django-common
+    command: ["worker"]
+    depends_on:
+      django-migrate:
+        condition: service_completed_successfully
+      django-redis:
+        condition: service_healthy
+    volumes:
+      - django-media:/var/lib/rag-tcc-django/media:ro
+    networks:
+      - django-private
+      - django-egress
+    restart: unless-stopped
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          celery --app rag_tcc_django.celery:app inspect ping
+          --destination celery@$${HOSTNAME} --timeout 5 | grep -q pong
+      interval: 30s
+      timeout: 10s
+      start_period: 30s
+      retries: 3
+
+  django-scheduler:
+    <<: *django-common
+    command:
+      - celery
+      - --app
+      - rag_tcc_django.celery:app
+      - beat
+      - --loglevel
+      - INFO
+      - --schedule
+      - /tmp/celerybeat-schedule
+      - --pidfile
+      - /tmp/celerybeat.pid
+    depends_on:
+      django-migrate:
+        condition: service_completed_successfully
+      django-redis:
+        condition: service_healthy
+    networks:
+      - django-private
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "test -s /tmp/celerybeat.pid && kill -0 $$(cat /tmp/celerybeat.pid)"]
+      interval: 30s
+      timeout: 3s
+      start_period: 20s
+      retries: 3
+
+  django-redis:
+    logging: *logging
+    image: redis:8.0.3-bookworm@sha256:97a98080e13ec15bc4684baa57e6f25a8cbce5c0372789194d04bfd178cb34d4
+    command: ["redis-server", "--appendonly", "yes", "--appendfsync", "everysec"]
+    user: "999:999"
+    read_only: true
+    tmpfs:
+      - /tmp:size=32m,mode=1777
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    volumes:
+      - django-redis-data:/data
+    networks:
+      - django-private
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  django-postgres:
+    logging: *logging
+    image: pgvector/pgvector:0.8.1-pg17-bookworm@sha256:99a149d3c84cfb0f32d8da7d72737e4643468787220af2223418730f8e9e9cdc
+    environment:
+      POSTGRES_DB: rag_tcc_django
+      POSTGRES_USER: rag_tcc_django
+      POSTGRES_PASSWORD_FILE: /run/secrets/django_postgres_password
+    secrets:
+      - django_postgres_password
+    volumes:
+      - django-postgres-data:/var/lib/postgresql/data
+    networks:
+      - django-private
+    restart: unless-stopped
+    stop_grace_period: 60s
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U rag_tcc_django -d rag_tcc_django"]
+      interval: 10s
+      timeout: 5s
+      start_period: 20s
+      retries: 10
+
+networks:
+  django-public:
+  django-egress:
+  django-private:
+    internal: true
+
+volumes:
+  django-media:
+  django-postgres-data:
+  django-redis-data:
+  django-static:
+
+secrets:
+  django_postgres_password:
+    file: ${DJANGO_POSTGRES_PASSWORD_SOURCE:?Set DJANGO_POSTGRES_PASSWORD_SOURCE}
+  django_secret_key:
+    file: ${DJANGO_SECRET_KEY_SOURCE:?Set DJANGO_SECRET_KEY_SOURCE}
