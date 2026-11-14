@@ -130,3 +130,7 @@ O piloto com usuários reais permanece desabilitado até a aprovação
 institucional.
 As respostas do assistente não constituem decisão da secretaria nem da
 coordenação.
+
+## Licença
+
+Distribuído sob a licença MIT; veja o arquivo [LICENSE](LICENSE).
