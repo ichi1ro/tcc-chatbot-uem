@@ -219,9 +219,9 @@ if CHAT_REASONING_EFFORT not in {"none", "minimal", "low", "medium", "high", "xh
 if CHAT_PROVIDER == "openrouter" and not OPENROUTER_API_KEY:
     raise RuntimeError("OPENROUTER_API_KEY is required for OpenRouter chat")
 EMBEDDING_PROVIDER = os.getenv("EMBEDDING_PROVIDER", "disabled")
-EMBEDDING_MODEL = os.getenv("EMBEDDING_MODEL", "nvidia/nemotron-3-embed-1b:free")
+EMBEDDING_MODEL = os.getenv("EMBEDDING_MODEL", "qwen/qwen3-embedding-8b")
 EMBEDDING_DIMENSION = env_int("EMBEDDING_DIMENSION", 2048)
-EMBEDDING_INDEX_VERSION = os.getenv("EMBEDDING_INDEX_VERSION", "nemotron-2048-v1")
+EMBEDDING_INDEX_VERSION = os.getenv("EMBEDDING_INDEX_VERSION", "qwen3-2048-v1")
 RETRIEVAL_TOP_K = env_int("RETRIEVAL_TOP_K", 10)
 RETRIEVAL_MAX_PARENTS = env_int("RETRIEVAL_MAX_PARENTS", 4)
 RETRIEVAL_LEXICAL_CONFIG = os.getenv("RETRIEVAL_LEXICAL_CONFIG", "portuguese").strip()
